@@ -165,7 +165,7 @@ object TvRemote {
         adb?.let { return it }
         _state.value = State(Mode.CONNECTING)
         // Tempo de leitura longo: na primeira vez a conexão espera alguém aceitar o pedido na TV.
-        val d = Dadb.create("127.0.0.1", ADB_PORT, keyPair(), 5_000, 30_000)
+        val d = Dadb.create("127.0.0.1", ADB_PORT, keyPair(), 5_000, 60_000)
         d.shell("echo ok")   // força a autenticação agora
         adb = d
         return d
