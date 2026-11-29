@@ -24,7 +24,18 @@ object PhoneServer {
     private const val TAG = "PhoneServer"
     @Volatile private var server: ServerSocket? = null
     private var port = 0
+    /** Porta em que o servidor conseguiu abrir (pode ser outra se a escolhida estiver ocupada). */
+    @Volatile private var boundPort = 0
     private lateinit var app: Context
+    private var listening = false
+
+    /** Liga o servidor e passa a acompanhar os Ajustes. Pode ser chamado pela tela inicial e pelo serviço. */
+    @Synchronized
+    fun init(c: Context) {
+        TvRemote.init(c)
+        apply(c)
+        if (!listening) { listening = true; Settings.onChange { apply(app) } }
+    }
 
     /** Liga, desliga ou troca de porta conforme a configuração. */
     @Synchronized
@@ -37,16 +48,20 @@ object PhoneServer {
         val wanted = cfg.phonePort
         port = wanted
         thread(name = "phone-server", isDaemon = true) {
-            val s = runCatching { ServerSocket().apply { reuseAddress = true; bind(java.net.InetSocketAddress(wanted)) } }
-                .onFailure { Log.w(TAG, "não abriu a porta $wanted: ${it.message}") }.getOrNull() ?: return@thread
+            // Se a porta escolhida estiver ocupada por outro app, tenta as próximas.
+            val s = (wanted until wanted + 5).firstNotNullOfOrNull { p ->
+                runCatching { ServerSocket().apply { reuseAddress = true; bind(java.net.InetSocketAddress(p)) } }
+                    .onFailure { Log.w(TAG, "não abriu a porta $p: ${it.message}") }.getOrNull()
+            } ?: return@thread
             synchronized(this) { if (port != wanted || !Settings.value.phoneOn) { s.close(); return@thread }; server = s }
-            Log.i(TAG, "ouvindo na porta $wanted")
+            boundPort = s.localPort
+            Log.i(TAG, "ouvindo na porta $boundPort")
             loop(s)
         }
     }
 
     @Synchronized
-    fun stop() { runCatching { server?.close() }; server = null; port = 0 }
+    fun stop() { runCatching { server?.close() }; server = null; port = 0; boundPort = 0 }
 
     /** Endereço para digitar no celular (IPv4 da box na rede local). */
     fun address(): String? {
@@ -54,7 +69,7 @@ object PhoneServer {
             NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
                 .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
         }.getOrNull() ?: return null
-        return "http://$ip:${Settings.value.phonePort}"
+        return "http://$ip:${boundPort.takeIf { it > 0 } ?: Settings.value.phonePort}"
     }
 
     private fun loop(s: ServerSocket) {
@@ -177,7 +192,11 @@ object PhoneServer {
     private fun stateJson(): JSONObject = JSONObject().apply {
         put("tvTimer", TvTimer.minutesLeft())
         put("tvOn", app.getSystemService(android.os.PowerManager::class.java).isInteractive)
-        put("remote", TvRemote.status)
+        val r = TvRemote.state.value
+        put("remote", r.mode.id)
+        put("problem", r.problem.id)
+        put("service", com.minhatv.launcher.panel.RemoteKeyService.instance != null)
+        put("basicKeys", JSONArray().apply { BasicRemote.supported().forEach { put(it.name) } })
         put("pinOn", Settings.value.phonePinOn)
     }
 }

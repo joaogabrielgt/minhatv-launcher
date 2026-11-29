@@ -24,7 +24,10 @@ Tudo em português e tudo configurável.
 
 - Android TV ou Google TV com **Android 10 ou mais novo** (TV boxes, Chromecast com Google TV, TVs Sony, TCL, Philips etc.).
 - Não funciona em TVs Samsung (Tizen), LG (webOS) ou Roku: elas não rodam apps Android.
-- O controle remoto pelo celular usa a depuração ADB da própria TV (veja abaixo). Em algumas TVs essa opção não existe.
+- O controle pelo celular tem dois modos:
+  - **Completo**: usa a depuração (ADB) da própria TV e funciona em qualquer app, como um controle de verdade.
+  - **Básico**: entra sozinho quando a TV não tem ADB. Voltar, Início, volume, mídia e digitar funcionam; setas e OK
+    movem o foco na maioria das telas, mas não em todos os apps (jogos e alguns players não deixam).
 
 ## Instalar (resumo)
 
@@ -36,8 +39,11 @@ Tudo em português e tudo configurável.
    controle e as animações funcionarem por cima de qualquer app.
 4. Protetor de tela: Ajustes do MinhaTV → Protetor de tela → escolha "MinhaTV".
 5. Controle pelo celular: Ajustes do MinhaTV → Controle pelo celular → aponte a câmera para o QR code.
-   Para o direcional/teclas funcionar, ligue a **depuração por rede (ADB)** nas Opções do desenvolvedor da TV e aceite o
-   pedido "Permitir depuração" na primeira vez (marque "Sempre permitir").
+   Para o modo completo, ligue a **depuração USB ou por rede (ADB)** nas Opções do desenvolvedor da TV (se elas não
+   aparecerem: Configurações → Sobre → clique 7 vezes em "Build") e aceite o pedido "Permitir depuração" na primeira
+   vez (marque "Sempre permitir"). Ajustes do MinhaTV → Controle pelo celular mostra o modo atual e tem atalhos.
+   Para ligar a TV pelo celular, em TVs (não TV boxes) ative também a opção de ligar pela rede/Wi-Fi nas configurações
+   de energia da TV.
 
 ## Compilar
 

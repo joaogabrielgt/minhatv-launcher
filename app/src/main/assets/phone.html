@@ -58,6 +58,7 @@
   .remote-tip { padding: 16px; margin-bottom: 14px; font-size: 13px; color: var(--dim); line-height: 1.45; }
   .remote-tip b { color: var(--text); font-weight: 500; }
   .remote-tip .pill { margin-top: 12px; height: 40px; }
+  .na { opacity: .25; pointer-events: none; }   /* tecla que o modo básico não faz */
   .rtop { display: flex; justify-content: space-between; margin: 6px 4px 18px; }
   .dpad { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 6px auto 20px; border-radius: 50%;
           background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.10), rgba(255,255,255,.03)); border: 1px solid var(--stroke);
@@ -144,9 +145,8 @@
   <!-- ===== CONTROLE ===== -->
   <section class="view sel" id="v-remote">
     <div class="card remote-tip" id="remoteTip" style="display:none">
-      <b>Primeira vez?</b> Toque em conectar e, na TV, aceite o pedido <b>“Permitir depuração”</b>
-      (marque <b>“Sempre permitir”</b>). É só uma vez.
-      <div><button class="pill press" onclick="api('remote_connect'); toast('Olhe a TV')">Conectar</button></div>
+      <div id="tipText"></div>
+      <div id="tipBtn"><button class="pill press" onclick="connect(); toast('Olhe a TV')">Ativar o modo completo</button></div>
     </div>
 
     <div class="rtop">
@@ -278,11 +278,32 @@ function seg(id, items, cur, onPick) {
   el.querySelectorAll('button').forEach(b => b.onclick = () => { buzz(); el.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); onPick(b.dataset.v); });
 }
 
+const TIPS = {
+  servico: '<b>Ative o MinhaTV na TV.</b> Em Configurações → Acessibilidade, ligue <b>“MinhaTV — botões do controle”</b>. ' +
+           'Sem isso, por aqui só funcionam volume, mídia e abrir apps.',
+  conectando: '<b>Olhe a TV:</b> aceite o pedido <b>“Permitir depuração”</b> (marque <b>“Sempre permitir”</b>). É só uma vez.',
+  adb_desligado: '<b>Controle básico.</b> Setas e OK funcionam na maioria das telas, mas não em todos os apps. ' +
+           'Para o controle completo, ligue a <b>depuração (ADB)</b> nas Opções do desenvolvedor da TV ' +
+           '(passo a passo em Ajustes do MinhaTV → Controle pelo celular).',
+  sem_permissao: '<b>Controle básico.</b> A TV não autorizou o modo completo. Toque abaixo e aceite ' +
+           '<b>“Permitir depuração”</b> na TV (marque <b>“Sempre permitir”</b>).',
+  basico: '<b>Controle básico.</b> Setas e OK funcionam na maioria das telas, mas não em todos os apps.',
+};
+
 function render() {
   if (!S) return;
   seg('tvTimer', TV_STEPS, nearest(S.tvTimer, TV_STEPS), v => { api('tv', 'timer=' + v); toast(v == 0 ? 'Timer da TV cancelado' : 'A TV desliga em ' + TV_STEPS.find(s => s[0] == v)[1]); });
-  $('remoteTip').style.display = S.remote === 'conectado' ? 'none' : 'block';
+  const full = S.remote === 'completo';
+  const tip = full ? null : S.remote === 'conectando' ? 'conectando' : !S.service ? 'servico' : TIPS[S.problem] ? S.problem : 'basico';
+  $('remoteTip').style.display = tip ? 'block' : 'none';
+  if (tip) { $('tipText').innerHTML = TIPS[tip]; $('tipBtn').style.display = tip === 'conectando' ? 'none' : 'block'; }
+  // No modo básico, as teclas que ele não consegue fazer ficam apagadas.
+  const ok = S.basicKeys || [];
+  document.querySelectorAll('[data-key]').forEach(b => b.classList.toggle('na', !full && !ok.includes(b.dataset.key)));
 }
+
+// Tenta o modo completo e confere o resultado logo depois.
+function connect() { api('remote_connect'); setTimeout(() => api('state'), 1500); setTimeout(() => api('state'), 5000); }
 
 // ---------- Controle ----------
 function key(k, long) { buzz(); fetch(`/api/key?k=${k}${long ? '&long=1' : ''}`, { method: 'POST', headers: { 'X-Pin': pin() } }).catch(() => {}); }
@@ -328,7 +349,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('sel', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('sel', v.id === 'v-' + tab));
   if (tab === 'apps' && !appsLoaded) loadApps();
-  if (tab === 'remote') api('remote_connect');   // deixa o controle virtual pronto antes da 1ª tecla
+  if (tab === 'remote') connect();   // deixa o controle virtual pronto antes da 1ª tecla
   window.scrollTo({ top: 0 });
 });
 
@@ -345,7 +366,7 @@ $('installBtn').onclick = async () => { if (!deferred) return; deferred.prompt()
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 api('state');
-api('remote_connect');   // a aba Controle já abre de cara: deixa o controle virtual pronto
+connect();   // a aba Controle já abre de cara: deixa o controle virtual pronto
 // Atualização lenta (timer da TV e estado da conexão), sem disputar a rede com as teclas.
 setInterval(() => { if (!busy && document.visibilityState === 'visible') api('state'); }, 15000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') api('state'); });

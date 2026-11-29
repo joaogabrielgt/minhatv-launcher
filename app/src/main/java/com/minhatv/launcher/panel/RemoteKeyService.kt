@@ -127,9 +127,8 @@ class RemoteKeyService : AccessibilityService(), LifecycleOwner, SavedStateRegis
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
         })
         Settings.init(this)
-        com.minhatv.launcher.remote.TvRemote.init(this)
         Weather.start()
-        PhoneServer.apply(this)
+        PhoneServer.init(this)
         Automation.reschedule(this)
         Settings.onChange {
             main.post {

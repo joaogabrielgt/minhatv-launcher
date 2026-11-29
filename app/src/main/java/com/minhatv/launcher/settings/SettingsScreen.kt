@@ -65,6 +65,7 @@ import androidx.tv.material3.Text
 import com.minhatv.launcher.AppEntry
 import com.minhatv.launcher.automation.Automation
 import com.minhatv.launcher.remote.PhoneServer
+import com.minhatv.launcher.remote.TvRemote
 import com.minhatv.launcher.ui.FocusTile
 import com.minhatv.launcher.ui.Palette
 import com.minhatv.launcher.weather.Place
@@ -116,6 +117,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val cfg by Settings.flow.collectAsState()
+    val remote by TvRemote.state.collectAsState()
     var section by remember { mutableIntStateOf(0) }
     var cityDialog by remember { mutableStateOf(false) }
     val sectionFocus = remember { List(SECTIONS.size) { FocusRequester() } }
@@ -151,13 +153,13 @@ fun SettingsScreen(
         }
     }
 
-    val items: List<Item> = remember(cfg, section, apps) {
+    val items: List<Item> = remember(cfg, section, apps, remote) {
         when (section) {
             0 -> remoteItems(cfg, panelKeyName, onCapturePanelKey)
             1 -> tvItems(context, cfg, apps)
             2 -> homeItems(cfg) { cityDialog = true }
             3 -> saverItems(context, cfg)
-            4 -> phoneItems(cfg)
+            4 -> phoneItems(context, cfg, remote)
             else -> systemItems(onAndroidSettings, onNetwork)
         }
     }
@@ -383,7 +385,7 @@ private fun saverItems(ctx: Context, c: Config): List<Item> = listOf(
     },
 )
 
-private fun phoneItems(c: Config): List<Item> = buildList {
+private fun phoneItems(ctx: Context, c: Config, remote: TvRemote.State): List<Item> = buildList {
     add(Toggle("Controle pelo celular", c.phoneOn, "Abra o endereço abaixo no navegador do celular (mesmo Wi-Fi)") { v -> Settings.update { it.copy(phoneOn = v) } })
     if (c.phoneOn) {
         val addr = PhoneServer.address()
@@ -392,6 +394,24 @@ private fun phoneItems(c: Config): List<Item> = buildList {
             if (c.phonePinOn) "Mesmo Wi-Fi da TV. O PIN já vai junto — não precisa digitar." else "Mesmo Wi-Fi da TV.",
         ))
         add(Info("Endereço", addr ?: "sem rede"))
+        add(Header("Setas e OK pelo celular"))
+        add(Info("Modo", remote.mode.label + when (remote.problem) {
+            TvRemote.Problem.ADB_OFF -> " · depuração desligada"
+            TvRemote.Problem.DENIED -> " · pedido não aceito"
+            TvRemote.Problem.ERROR -> " · falhou"
+            TvRemote.Problem.NONE -> ""
+        }))
+        if (remote.mode != TvRemote.Mode.FULL) {
+            add(Action("Ativar o modo completo", "", "Na 1ª vez a TV pergunta: marque \"Sempre permitir\" e aceite") { TvRemote.connectNow() })
+            add(Action("Abrir Opções do desenvolvedor", "", "Ligue a depuração USB ou por rede. Não aparece? Sobre → 7 cliques em Build") {
+                val intents = listOf(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+                    android.content.Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS),
+                ).map { it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+                for (i in intents) if (runCatching { ctx.startActivity(i) }.isSuccess) break
+            })
+        }
+        add(Header("Opções"))
         add(Toggle("Ligar a TV pelo celular", c.phoneWake, "Mantém a TV na rede com a tela desligada (gasta um pouco mais de energia)") { v ->
             Settings.update { it.copy(phoneWake = v) }
         })

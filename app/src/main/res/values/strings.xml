@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_description">Permite que os botões do controle abram o painel do MinhaTV em qualquer app e mostra as animações ao ligar e desligar a TV.</string>
+    <string name="service_description">Permite que os botões do controle abram o painel do MinhaTV em qualquer app, mostra as animações ao ligar e desligar a TV e deixa o celular controlar a TV (voltar, início, setas e OK).</string>
 </resources>

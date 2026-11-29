@@ -64,6 +64,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Settings.init(this)
         Weather.start()
+        // O celular funciona mesmo sem o serviço de acessibilidade (só volume, mídia e abrir apps).
+        com.minhatv.launcher.remote.PhoneServer.init(this)
         setContent {
             MinhaTVTheme {
                 val tvOffAt by TvTimer.offAt.collectAsState()
