@@ -7,6 +7,34 @@ Tudo em português, tudo configurável, sem conta e sem propaganda.
 
 > A primeira versão para download (APK pronto) está sendo preparada. Até lá, dá para [compilar](#compilar).
 
+![Tela inicial do MinhaTV](docs/img/tela-inicial.jpg)
+
+<table>
+  <tr>
+    <td><img src="docs/img/tela-inicial-cor.jpg" alt="O fundo assume a cor do app selecionado"></td>
+    <td><img src="docs/img/painel.jpg" alt="Painel com o timer para desligar a TV"></td>
+  </tr>
+  <tr>
+    <td align="center">O fundo assume a cor do app selecionado</td>
+    <td align="center">Painel por cima de qualquer app: timer e desligar</td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/ajustes-atalhos.jpg" alt="Ajustes: atalhos com qualquer botão do controle"></td>
+    <td><img src="docs/img/protetor-de-tela.jpg" alt="Protetor de tela com relógio e clima"></td>
+  </tr>
+  <tr>
+    <td align="center">Ajustes: tudo configurável, atalhos com qualquer botão</td>
+    <td align="center">Protetor de tela com relógio e clima</td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/img/celular-controle.jpg" alt="Controle pelo celular" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/img/celular-apps.jpg" alt="Abrir apps da TV pelo celular" width="260">
+  <br><sub>Controle pelo celular: abre no navegador, sem instalar nada</sub>
+</p>
+
 ## O que tem
 
 - **Tela inicial**: relógio, data e clima, apps favoritos e os demais apps, com o fundo na cor do app selecionado.

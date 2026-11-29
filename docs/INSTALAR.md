@@ -2,6 +2,11 @@
 
 Guia passo a passo, para quem nunca instalou um app fora da loja na TV. Leva uns 10 minutos.
 
+<img src="img/tela-inicial.jpg" alt="Tela inicial do MinhaTV">
+
+> As imagens deste guia são de um aparelho **Android TV**. No **Google TV** os menus têm os mesmos nomes, com
+> outro visual.
+
 **Sumário**
 
 1. [Antes de começar](#1-antes-de-começar)
@@ -85,6 +90,19 @@ ligar/desligar, o "desligar a TV" e os botões Voltar/Início do celular.
 
 Entre em **"MinhaTV — botões do controle"** e ative.
 
+<table>
+  <tr>
+    <td><img src="img/android-menu-acessibilidade.jpg" alt="Configurações → Preferências do dispositivo → Acessibilidade"></td>
+    <td><img src="img/android-acessibilidade-lista.jpg" alt="Lista de serviços com MinhaTV — botões do controle"></td>
+    <td><img src="img/android-acessibilidade-servico.jpg" alt="Ativar o serviço do MinhaTV"></td>
+  </tr>
+  <tr>
+    <td align="center">1. Preferências do dispositivo → <b>Acessibilidade</b></td>
+    <td align="center">2. Em "Serviços": <b>MinhaTV — botões do controle</b></td>
+    <td align="center">3. <b>Ativar</b></td>
+  </tr>
+</table>
+
 O Android mostra um aviso dizendo que o app poderá "observar suas ações", "ver o conteúdo da tela" e "controlar o
 dispositivo". É o aviso padrão para qualquer serviço desse tipo. O MinhaTV usa isso só para os botões do controle,
 as animações e o desligar; nada sai da TV (veja [Privacidade](#12-privacidade)).
@@ -111,6 +129,17 @@ Abra o MinhaTV uma vez (ele aparece na lista de apps) e aperte o botão **Iníci
    - Abra as **Opções do desenvolvedor** (Android TV: Preferências do dispositivo → Opções do desenvolvedor;
      Google TV: Sistema → Opções do desenvolvedor) e ligue **Depuração USB**. Se existir, ligue também
      **Depuração por rede** / **ADB pela rede**.
+
+     <table>
+       <tr>
+         <td><img src="img/android-menu-desenvolvedor.jpg" alt="Preferências do dispositivo → Opções do desenvolvedor"></td>
+         <td><img src="img/android-depuracao.jpg" alt="Depuração USB ligada"></td>
+       </tr>
+       <tr>
+         <td align="center">Preferências do dispositivo → <b>Opções do desenvolvedor</b></td>
+         <td align="center">Em "Depuração": ligue <b>Depuração USB</b></td>
+       </tr>
+     </table>
    - Anote o **IP da TV**: Configurações → Rede e Internet → (sua rede Wi-Fi) → Endereço IP. Ex.: `192.168.0.50`.
 2. **No computador** (Windows, Mac ou Linux), baixe as
    [Ferramentas da plataforma do Android (platform-tools)](https://developer.android.com/tools/releases/platform-tools),
@@ -123,6 +152,8 @@ Abra o MinhaTV uma vez (ele aparece na lista de apps) e aperte o botão **Iníci
 
    A TV pergunta **"Permitir depuração?"**: marque **"Sempre permitir"** e aperte **OK**. Se o comando der erro na
    primeira vez, rode de novo depois de aceitar.
+
+   <img src="img/permitir-depuracao.jpg" alt="Pergunta Permitir a depuração USB, com Sempre permitir marcado" width="640">
 4. Desative a tela inicial do Google (rode as linhas do seu tipo de aparelho; se alguma der erro de "pacote não
    encontrado", tudo bem, é só porque ela não existe no seu aparelho):
 
@@ -149,6 +180,8 @@ Deixe a **Depuração ligada** se quiser o controle completo pelo celular ([pass
 
 Na tela inicial, aperte o botão de **engrenagem** (no topo, à direita) para abrir os Ajustes do MinhaTV.
 
+<img src="img/botao-ajustes.jpg" alt="Botão de engrenagem no topo da tela inicial" width="640">
+
 - **Tela inicial → Cidade do clima:** digite sua cidade para o clima aparecer ao lado do relógio.
 - **Botões do controle:** escolha **qualquer botão** do seu controle para:
   - **Abrir o painel** (timer para desligar a TV e "desligar agora");
@@ -158,10 +191,42 @@ Na tela inicial, aperte o botão de **engrenagem** (no topo, à direita) para ab
   Aperte OK num atalho e depois o botão desejado. Com **◀** você remove. Não precisa ter botões coloridos: serve
   qualquer botão que você não use (numérico, de canal, etc.). Sem botão sobrando, o painel também abre pelo
   botão **⏱** da tela inicial e pelo celular.
+
+  <table>
+    <tr>
+      <td><img src="img/ajustes-atalhos.jpg" alt="Ajustes: Botões do controle"></td>
+      <td><img src="img/escolher-botao.jpg" alt="Tela: aperte o botão do controle"></td>
+    </tr>
+    <tr>
+      <td align="center">OK num atalho…</td>
+      <td align="center">…e aperte o botão do controle que você quer usar</td>
+    </tr>
+  </table>
 - **Tela inicial → Modo noite:** escurece a tela e deixa a luz mais quente à noite, no horário que você escolher.
 - **TV e despertador:** aviso antes de o timer desligar a TV, e um despertador que liga a TV e abre um app.
 
+<table>
+  <tr>
+    <td><img src="img/ajustes-tela-inicial.jpg" alt="Ajustes: Tela inicial (clima e modo noite)"></td>
+    <td><img src="img/ajustes-tv.jpg" alt="Ajustes: TV e despertador"></td>
+  </tr>
+</table>
+
+### O painel (timer para desligar a TV)
+
+Abre pelo botão **⏱** da tela inicial, pelo atalho que você escolheu no controle (funciona por cima de qualquer
+app) ou pelo celular. **◀ ▶** mudam o tempo; o botão ⏱ fica amarelo e mostra quanto falta.
+
+<table>
+  <tr>
+    <td><img src="img/painel.jpg" alt="Painel: Desligar a TV em 30 min"></td>
+    <td><img src="img/tela-inicial-timer.jpg" alt="Botão do timer mostrando Desliga em 30 min"></td>
+  </tr>
+</table>
+
 Na tela inicial, **segure OK** num app para movê-lo, adicioná-lo aos favoritos, ver informações ou desinstalar.
+
+<img src="img/menu-do-app.jpg" alt="Menu do app: Mover, Favoritos, Informações, Desinstalar" width="640">
 
 ---
 
@@ -172,9 +237,18 @@ precisa estar no **mesmo Wi-Fi** da TV.
 
 1. Na TV: Ajustes do MinhaTV → **Controle pelo celular**.
 2. Aponte a câmera do celular para o **QR code** (o PIN já vai junto).
+
+   <img src="img/ajustes-celular.jpg" alt="Ajustes: Controle pelo celular, com o QR code" width="640">
 3. Para virar um "app" no celular:
    - **iPhone:** no Safari, toque em Compartilhar → **Adicionar à Tela de Início**.
    - **Android:** no Chrome, menu (⋮) → **Adicionar à tela inicial**.
+
+<p align="center">
+  <img src="img/celular-controle.jpg" alt="Controle pelo celular" width="260">
+  &nbsp;&nbsp;
+  <img src="img/celular-apps.jpg" alt="Abrir apps da TV pelo celular" width="260">
+  <br><sub>Aba <b>Controle</b> (com o timer da TV no fim) e aba <b>Apps</b></sub>
+</p>
 
 ### Modo completo (setas e OK)
 
@@ -187,6 +261,8 @@ Os Ajustes do MinhaTV → Controle pelo celular mostram os 3 passos, com atalhos
 1. **Abrir "Sobre"** → apertar OK 7 vezes em "Build" (se ainda não fez);
 2. **Abrir "Opções do desenvolvedor"** → ligar **Depuração USB** e, se existir, **Depuração por rede**;
 3. **Testar** → a TV pergunta **"Permitir depuração?"**: marque **"Sempre permitir"** e OK.
+
+<img src="img/permitir-depuracao.jpg" alt="Permitir a depuração USB, com Sempre permitir marcado" width="640">
 
 Pronto: no celular, o aviso some e as setas acendem.
 
@@ -206,6 +282,13 @@ Pronto: no celular, o aviso some e as setas acendem.
 ## 8. Protetor de tela
 
 O protetor do MinhaTV mostra relógio, data e clima, que mudam de lugar a cada minuto.
+
+<table>
+  <tr>
+    <td><img src="img/ajustes-protetor.jpg" alt="Ajustes: Protetor de tela"></td>
+    <td><img src="img/protetor-de-tela.jpg" alt="Protetor de tela do MinhaTV"></td>
+  </tr>
+</table>
 
 - **Android TV:** Ajustes do MinhaTV → Protetor de tela → **Escolher o protetor de tela do Android** →
   selecione **MinhaTV** e o tempo para ligar.

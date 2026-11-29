@@ -34,6 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.minhatv.launcher.ui.Palette
 import kotlinx.coroutines.delay
@@ -143,9 +148,9 @@ fun TvPanel(offAt: Long?, controller: TvPanelController) {
                 val selected = i == sel
                 when (row) {
                     TvPanelController.Row.TV_TIMER ->
-                        ValueRow("⏱", "Desligar a TV em", timerLabel(offAt), selected = selected)
+                        ValueRow(Icons.Rounded.Timer, "Desligar a TV em", timerLabel(offAt), selected = selected)
                     TvPanelController.Row.POWER ->
-                        ValueRow("⏻", "Desligar agora", "", selected = selected, arrows = false)
+                        ValueRow(Icons.Rounded.PowerSettingsNew, "Desligar agora", "", selected = selected, arrows = false)
                 }
                 Spacer(Modifier.height(6.dp))
             }
@@ -180,15 +185,16 @@ private fun rowModifier(selected: Boolean): Modifier {
 }
 
 @Composable
-private fun IconBubble(icon: String) {
+private fun IconBubble(icon: ImageVector) {
+    // Ícone desenhado (não emoji): nem toda TV tem os símbolos ⏱/⏻ na fonte do sistema.
     Box(
         Modifier.size(32.dp).clip(CircleShape).background(Color(0x14FFFFFF)),
         contentAlignment = Alignment.Center,
-    ) { Text(icon, fontSize = 15.sp, color = Palette.TextSecondary) }
+    ) { Icon(icon, null, tint = Palette.TextSecondary, modifier = Modifier.size(18.dp)) }
 }
 
 @Composable
-private fun ValueRow(icon: String, label: String, value: String, selected: Boolean, arrows: Boolean = true) {
+private fun ValueRow(icon: ImageVector, label: String, value: String, selected: Boolean, arrows: Boolean = true) {
     Row(rowModifier(selected), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         IconBubble(icon)
         Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Palette.TextPrimary, modifier = Modifier.weight(1f))

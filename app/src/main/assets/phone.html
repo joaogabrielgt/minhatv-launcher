@@ -236,6 +236,7 @@ const buzz = () => navigator.vibrate && navigator.vibrate(8);
 // ---------- PIN ----------
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return window['_' + k]; } },
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { window['_' + k] = v; } } };
+const startTab = (location.hash.match(/tab=(\w+)/) || [])[1];   // atalho: endereço#tab=apps abre direto na aba
 const m = location.hash.match(/pin=(\d+)/);              // o QR code da TV traz o PIN
 if (m) { store.set('pin', m[1]); history.replaceState(null, '', location.pathname); }
 const pin = () => store.get('pin') || '';
@@ -363,6 +364,8 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   if (tab === 'remote') connect();   // deixa o controle virtual pronto antes da 1ª tecla
   window.scrollTo({ top: 0 });
 });
+
+if (startTab) document.querySelector(`.tabs button[data-tab="${startTab}"]`)?.click();
 
 // ---------- PWA ----------
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
