@@ -48,6 +48,10 @@ Requer JDK 17 e o Android SDK.
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
+## Licença
+
+[MIT](LICENSE): use, modifique e distribua à vontade, mantendo o aviso de copyright.
+
 ## Créditos
 
 - Fonte [Outfit](https://fonts.google.com/specimen/Outfit) (SIL Open Font License, veja `licenses/`).

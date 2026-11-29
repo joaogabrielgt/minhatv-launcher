@@ -40,14 +40,17 @@ object Apps {
         return result.sortedBy { it.label.lowercase() }
     }
 
-    /** Favoritos: os salvos pelo usuário ou, na primeira vez, YouTube + Spotify + IPTV detectado. */
+    /** Favoritos: os salvos pelo usuário ou, na primeira vez, os apps populares que estiverem instalados. */
     fun favorites(context: Context, all: List<AppEntry>): List<AppEntry> {
         val saved = Prefs.favorites(context)
         if (saved != null) return saved.mapNotNull { p -> all.find { it.packageName == p } }
-        // Padrão: IPTV (Play2Peer), YouTube, Spotify — nessa ordem.
-        val defaults = listOf("app.play2peer.start.android", "com.google.android.youtube.tv", "com.spotify.tv.android")
+        // Padrão: YouTube, Netflix, Prime Video, Disney+, Spotify — nessa ordem, até 4.
+        val defaults = listOf(
+            "com.google.android.youtube.tv", "com.netflix.ninja", "com.amazon.amazonvideo.livingroom",
+            "com.disney.disneyplus", "com.spotify.tv.android",
+        )
         val guess = defaults.mapNotNull { p -> all.find { it.packageName == p } }
-        return guess.take(3)
+        return guess.take(4)
     }
 }
 
