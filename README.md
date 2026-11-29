@@ -1,52 +1,47 @@
 # MinhaTV
 
 Tela inicial (launcher) para **Android TV e Google TV**, limpa e moderna, no estilo Apple TV, com controle pelo celular.
-Tudo em português e tudo configurável.
+Tudo em português, tudo configurável, sem conta e sem propaganda.
 
-> Projeto em andamento. O guia de instalação completo está sendo escrito.
+**➜ [Como instalar (passo a passo)](docs/INSTALAR.md)**
+
+> A primeira versão para download (APK pronto) está sendo preparada. Até lá, dá para [compilar](#compilar).
 
 ## O que tem
 
-- **Tela inicial**: relógio, data e clima (Open-Meteo, sem cadastro), apps favoritos e os demais apps, com o fundo na cor do
-  app selecionado. Segure OK num app para movê-lo, adicioná-lo aos favoritos, ver informações ou desinstalar.
+- **Tela inicial**: relógio, data e clima, apps favoritos e os demais apps, com o fundo na cor do app selecionado.
+  Segure OK num app para movê-lo, adicioná-lo aos favoritos, ver informações ou desinstalar.
 - **Modo noite**: tela mais escura e com luz mais quente no horário que você escolher.
 - **Animações**: saudação ao ligar a TV, efeito ao abrir e voltar de apps, despedida ("Até logo") ao desligar.
-- **Painel por cima de qualquer app** (botão configurável do controle): timer para desligar a TV e "desligar agora".
-  Avisa antes de desligar e deixa adiar com o mesmo botão.
-- **Atalhos no controle**: escolha **qualquer botão** do seu controle (colorido, numérico, de app…) para abrir o painel,
-  somar 15 min ao timer ou desligar a TV. Sem botão sobrando, o painel também abre pela tela inicial e pelo celular.
+- **Painel por cima de qualquer app**: timer para desligar a TV e "desligar agora". Avisa antes de desligar e deixa
+  adiar.
+- **Atalhos no controle**: escolha **qualquer botão** do seu controle (colorido, numérico, de canal…) para abrir o
+  painel, somar 15 min ao timer ou desligar a TV. Sem botão sobrando, o painel também abre pela tela inicial e pelo
+  celular.
 - **Despertador**: liga a TV num horário e dias escolhidos e abre o app que você quiser.
 - **Protetor de tela**: relógio, data e clima, que mudam de lugar a cada minuto.
-- **Controle pelo celular** (mesmo Wi-Fi, sem instalar nada: abre no navegador e pode virar app na tela inicial):
-  direcional, OK, voltar, início, volume, mídia, digitar texto, abrir apps, ligar/desligar e timer. Protegido por PIN,
-  com QR code na TV.
+- **Controle pelo celular**: abre no navegador (mesmo Wi-Fi, sem instalar nada) e pode virar um app na tela inicial
+  do celular. Abrir apps, ligar/desligar, timer, volume e mídia; com a Depuração da TV ligada, também setas, OK e
+  todas as teclas. Protegido por PIN, com QR code na TV.
 
 ## Requisitos
 
-- Android TV ou Google TV com **Android 10 ou mais novo** (TV boxes, Chromecast com Google TV, TVs Sony, TCL, Philips etc.).
-- Não funciona em TVs Samsung (Tizen), LG (webOS) ou Roku: elas não rodam apps Android.
-- O controle pelo celular tem dois modos:
-  - **Completo**: setas, OK e todas as teclas, em qualquer app. Precisa ligar a **Depuração** da TV uma vez
-    (os Ajustes do MinhaTV mostram o passo a passo). O Android não deixa um app apertar teclas em outros apps de
-    outro jeito: até o serviço de controle remoto do Google recusa comandos vindos da própria TV.
-  - **Limitado**: sem a Depuração. Voltar, Início, volume, mídia, abrir apps, ligar/desligar e timer.
-    Para um controle completo sem configurar nada, o app **Google TV** do celular também serve.
+- Android TV ou Google TV com **Android 10 ou mais novo**: TV boxes, Chromecast com Google TV, TVs Sony, TCL,
+  Philips etc.
+- Não funciona em TVs Samsung (Tizen), LG (webOS), Roku ou Fire TV.
 
-## Instalar (resumo)
+## Por que o controle completo pelo celular precisa da Depuração?
 
-1. Baixe o APK na página de versões (Releases) e instale na TV, por exemplo com o app **Downloader** ou pelo `adb install`.
-2. Abra o MinhaTV e, quando o Android perguntar, escolha-o como tela inicial.
-   Em alguns aparelhos é preciso desativar a tela inicial do Google pelo PC:
-   `adb shell pm disable-user --user 0 com.google.android.tvlauncher` (para voltar: `adb shell pm enable com.google.android.tvlauncher`).
-3. Ative o serviço **"MinhaTV — botões do controle"** em Configurações → Acessibilidade. Ele faz o painel, os botões do
-   controle e as animações funcionarem por cima de qualquer app.
-4. Protetor de tela: Ajustes do MinhaTV → Protetor de tela → escolha "MinhaTV".
-5. Controle pelo celular: Ajustes do MinhaTV → Controle pelo celular → aponte a câmera para o QR code.
-   Para o modo completo, siga os 3 passos em Ajustes do MinhaTV → Controle pelo celular: abrir "Sobre" e apertar
-   OK 7 vezes em "Build"; ligar "Depuração USB" (e "Depuração por rede", se existir) nas Opções do desenvolvedor;
-   testar e aceitar "Permitir depuração?" marcando "Sempre permitir".
-   Para ligar a TV pelo celular, em TVs (não TV boxes) ative também a opção de ligar pela rede/Wi-Fi nas configurações
-   de energia da TV.
+O Android não deixa um app apertar teclas em outros apps. A única saída que funciona em qualquer app é o MinhaTV se
+conectar à **depuração (ADB)** da própria TV e criar um controle virtual, por isso ela precisa estar ligada (uma
+vez só; o app mostra o passo a passo). Outras saídas foram testadas e não servem:
+
+- mover a seleção pela acessibilidade não funciona na maioria dos apps de TV (YouTube, apps feitos em Compose…);
+- o serviço de controle remoto do Google (o mesmo do app Google TV) pareia, mas recusa comandos vindos da própria
+  TV: só aceita outro aparelho.
+
+Sem a Depuração, o celular continua com Voltar, Início, volume, mídia, abrir apps, ligar/desligar e timer, e o app
+**Google TV** do celular serve como controle completo.
 
 ## Compilar
 
@@ -56,6 +51,8 @@ Requer JDK 17 e o Android SDK.
 ./gradlew assembleRelease
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
+
+O APK sai assinado com a chave de debug de quem compilou.
 
 ## Licença
 
