@@ -64,13 +64,10 @@ O MinhaTV não está na Play Store, então a TV precisa permitir instalar apps b
 ## 3. Baixar e instalar o MinhaTV
 
 1. Abra o **Downloader**. Se ele pedir permissão para acessar arquivos, aceite.
-2. No campo de endereço, digite:
+2. No campo de endereço, digite o código **`3864812`** e aperte **Go**.
 
-   ```
-   github.com/joaogabrielgt/minhatv-launcher/releases/latest/download/MinhaTV.apk
-   ```
-
-   e aperte **Go**.
+   > O código leva sempre à versão mais nova. Se preferir, dá para digitar o endereço completo no lugar dele:
+   > `github.com/joaogabrielgt/minhatv-launcher/releases/latest/download/MinhaTV.apk`
 3. Quando o download terminar, toque em **Instalar** e depois em **Concluído**. O Downloader oferece apagar o
    arquivo baixado: pode apagar, ele não é mais necessário.
 
