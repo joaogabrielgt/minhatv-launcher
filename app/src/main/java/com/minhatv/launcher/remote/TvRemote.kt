@@ -2,6 +2,7 @@ package com.minhatv.launcher.remote
 
 import android.content.Context
 import android.util.Log
+import android.view.KeyEvent
 import dadb.AdbKeyPair
 import dadb.AdbShellStream
 import dadb.Dadb
@@ -15,11 +16,14 @@ import java.util.concurrent.Executors
 /**
  * Controle da TV pelo celular, em dois modos:
  *
- * - **Completo** (ADB): apps comuns não podem simular teclas no Android. A saída é o app se conectar ao ADB da
- *   própria TV (127.0.0.1:5555, com a depuração ligada nas Opções do desenvolvedor) e rodar o comando `hid` do
- *   sistema, que cria um "controle remoto" virtual (uhid). Cada tecla vira um relatório HID e chega na hora, como
- *   num controle Bluetooth. Na primeira vez o Android pergunta na TV se permite a depuração ("Sempre permitir").
- * - **Básico** ([BasicRemote]): quando não há ADB (ou enquanto ele conecta). Usa só o que qualquer app pode fazer.
+ * 1. **Completo (ADB)** — apps comuns não podem apertar teclas em outros apps. Com a Depuração ligada nas Opções
+ *    do desenvolvedor, o app se conecta ao ADB da própria TV (127.0.0.1:5555) e cria um controle virtual com o
+ *    comando `hid` (uhid): cada tecla chega na hora, como num controle Bluetooth. Na 1ª vez a TV pergunta
+ *    "Permitir depuração?" ("Sempre permitir").
+ * 2. **Limitado** ([BasicRemote]) — sem a Depuração: voltar, início, volume e mídia.
+ *
+ * Obs.: o "serviço de controle remoto do Android TV" (o do app Google TV, portas 6466/6467) não serve aqui:
+ * ele pareia, mas recusa comandos vindos da própria TV (testado em 2026-11-29) — só aceita outro aparelho.
  */
 object TvRemote {
     private const val TAG = "TvRemote"
@@ -31,12 +35,12 @@ object TvRemote {
     @Volatile private var lastTry = 0L
 
     enum class Mode(val id: String, val label: String) {
-        FULL("completo", "Completo (ADB)"),
-        CONNECTING("conectando", "Conectando… (aceite o pedido na TV)"),
-        BASIC("basico", "Básico"),
+        FULL("completo", "Completo"),
+        CONNECTING("conectando", "Conectando…"),
+        BASIC("basico", "Limitado (voltar, início, volume e mídia)"),
     }
 
-    /** Por que o modo completo não está disponível (mostrado no celular e nos Ajustes). */
+    /** Por que não está no modo completo (mostrado no celular e nos Ajustes). */
     enum class Problem(val id: String) { NONE(""), ADB_OFF("adb_desligado"), DENIED("sem_permissao"), ERROR("erro") }
 
     data class State(val mode: Mode = Mode.BASIC, val problem: Problem = Problem.NONE)
@@ -45,19 +49,23 @@ object TvRemote {
     val state: StateFlow<State> = _state
 
     /**
-     * Teclas do controle virtual: códigos HID da página "Consumer" (o Linux traduz para KEY_* e o Android para
-     * KEYCODE_* pelo arquivo .kl do dispositivo). Dois dispositivos virtuais, porque há aparelhos cujo Generic.kl
-     * não tem os botões coloridos:
-     * - dispositivo 1 usa o Generic.kl (setas, OK, voltar, início, menu, volume, mídia);
-     * - dispositivo 2 se apresenta como um controle comum de TV box (vendor 0x005d / product 0x0001), cujo .kl
-     *   costuma ter PROG_RED/GREEN/YELLOW/BLUE. Onde esse .kl não existe, o Android usa o Generic.kl, que no
-     *   Android padrão também tem as cores.
+     * Teclas. [code] = KEYCODE_* do Android; [usage] = código HID da página "Consumer" (o que o controle
+     * virtual envia). São dois dispositivos virtuais, porque há aparelhos cujo
+     * Generic.kl não tem os botões coloridos: o 2º se apresenta como um controle comum de TV box
+     * (vendor 0x005d / product 0x0001), cujo .kl costuma ter as cores.
      */
-    enum class Key(val usage: Int, val dev: Int = 1) {
-        UP(0x42), DOWN(0x43), LEFT(0x44), RIGHT(0x45), OK(0x41), BACK(0x224), HOME(0x223), MENU(0x40),
-        PLAY_PAUSE(0xCD), NEXT(0xB5), PREV(0xB6), REWIND(0xB4), FORWARD(0xB3), CH_UP(0x9C), CH_DOWN(0x9D),
-        VOL_UP(0xE9), VOL_DOWN(0xEA), MUTE(0xE2),
-        RED(0x69, 2), GREEN(0x6A, 2), BLUE(0x6B, 2), YELLOW(0x6C, 2),
+    enum class Key(val code: Int, val usage: Int, val dev: Int = 1) {
+        UP(KeyEvent.KEYCODE_DPAD_UP, 0x42), DOWN(KeyEvent.KEYCODE_DPAD_DOWN, 0x43),
+        LEFT(KeyEvent.KEYCODE_DPAD_LEFT, 0x44), RIGHT(KeyEvent.KEYCODE_DPAD_RIGHT, 0x45),
+        OK(KeyEvent.KEYCODE_DPAD_CENTER, 0x41), BACK(KeyEvent.KEYCODE_BACK, 0x224), HOME(KeyEvent.KEYCODE_HOME, 0x223),
+        MENU(KeyEvent.KEYCODE_MENU, 0x40), PLAY_PAUSE(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0xCD),
+        NEXT(KeyEvent.KEYCODE_MEDIA_NEXT, 0xB5), PREV(KeyEvent.KEYCODE_MEDIA_PREVIOUS, 0xB6),
+        REWIND(KeyEvent.KEYCODE_MEDIA_REWIND, 0xB4), FORWARD(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, 0xB3),
+        CH_UP(KeyEvent.KEYCODE_CHANNEL_UP, 0x9C), CH_DOWN(KeyEvent.KEYCODE_CHANNEL_DOWN, 0x9D),
+        VOL_UP(KeyEvent.KEYCODE_VOLUME_UP, 0xE9), VOL_DOWN(KeyEvent.KEYCODE_VOLUME_DOWN, 0xEA),
+        MUTE(KeyEvent.KEYCODE_VOLUME_MUTE, 0xE2),
+        RED(KeyEvent.KEYCODE_PROG_RED, 0x69, 2), GREEN(KeyEvent.KEYCODE_PROG_GREEN, 0x6A, 2),
+        BLUE(KeyEvent.KEYCODE_PROG_BLUE, 0x6B, 2), YELLOW(KeyEvent.KEYCODE_PROG_YELLOW, 0x6C, 2),
     }
 
     // Uma coleção "Consumer Control" com um único uso de 16 bits (report id 1).
@@ -74,60 +82,66 @@ object TvRemote {
 
     /** Aperta (e solta) uma tecla. [long] = segura ~0,8 s (ex.: menu do app com OK longo). */
     fun press(key: Key, long: Boolean = false) {
-        if (hid == null) {
-            // Sem controle virtual pronto: a tecla vai pelo modo básico agora (não espera o ADB conectar).
-            BasicRemote.press(key, long)
-            if (_state.value.mode != Mode.CONNECTING && System.currentTimeMillis() - lastTry > 60_000) connectNow()
-            return
-        }
-        worker.execute {
-            // Duas tentativas: se o ADB/hid caiu (ex.: a TV dormiu), reconecta e tenta de novo.
-            repeat(2) { attempt ->
-                val ok = runCatching {
-                    val h = ensureHid()
-                    if (long) {
-                        h.write(report(key.dev, key.usage))
-                        Thread.sleep(800)
-                        h.write(report(key.dev, 0))
-                    } else {
-                        h.write(report(key.dev, key.usage) + report(key.dev, 0))  // aperta e solta numa mensagem só
-                    }
-                }.onFailure { Log.w(TAG, "tecla $key (tentativa ${attempt + 1}): ${it.message}"); dropAdb() }.isSuccess
-                if (ok) return@execute
+        when {
+            hid != null -> worker.execute { pressAdb(key, long) }
+            else -> {
+                // Nada pronto: a tecla vai pelo modo limitado agora. Se o completo caiu por acaso (ex.: a TV dormiu),
+                // tenta reconectar em segundo plano — mas não se a Depuração está desligada ou a pessoa recusou o
+                // pedido (senão a pergunta "Permitir depuração?" voltaria na TV a cada minuto).
+                BasicRemote.press(key, long)
+                val st = _state.value
+                val retry = st.mode != Mode.CONNECTING && (st.problem == Problem.NONE || st.problem == Problem.ERROR)
+                if (retry && System.currentTimeMillis() - lastTry > 60_000) connectNow()
             }
-            BasicRemote.press(key, long)  // o ADB sumiu de vez: pelo menos tenta do jeito básico
         }
     }
 
-    /** Digita um texto no campo focado da TV (ex.: busca do YouTube). */
+    private fun pressAdb(key: Key, long: Boolean) {
+        // Duas tentativas: se o ADB/hid caiu (ex.: a TV dormiu), reconecta e tenta de novo.
+        repeat(2) { attempt ->
+            val ok = runCatching {
+                val h = ensureHid()
+                if (long) {
+                    h.write(report(key.dev, key.usage))
+                    Thread.sleep(800)
+                    h.write(report(key.dev, 0))
+                } else {
+                    h.write(report(key.dev, key.usage) + report(key.dev, 0))  // aperta e solta numa mensagem só
+                }
+            }.onFailure { Log.w(TAG, "tecla $key (tentativa ${attempt + 1}): ${it.message}"); dropAdb() }.isSuccess
+            if (ok) return
+        }
+        BasicRemote.press(key, long)  // o ADB sumiu de vez: pelo menos tenta do jeito básico
+    }
+
+    /** Digita um texto no campo de texto aberto na TV (ex.: busca do YouTube). */
     fun type(text: String) {
-        if (adb == null) { BasicRemote.type(text); return }
-        worker.execute {
-            runCatching {
-                val safe = text.replace(" ", "%s").replace(Regex("[^\\p{L}\\p{N}%._@,!?:+-]"), "")
-                if (safe.isNotEmpty()) ensureAdb().shell("input text '$safe'")
-            }.onFailure { Log.w(TAG, "texto: ${it.message}"); dropAdb(); BasicRemote.type(text) }
+        when {
+            adb != null -> worker.execute {
+                runCatching {
+                    val safe = text.replace(" ", "%s").replace(Regex("[^\\p{L}\\p{N}%._@,!?:+-]"), "")
+                    if (safe.isNotEmpty()) ensureAdb().shell("input text '$safe'")
+                }.onFailure { Log.w(TAG, "texto: ${it.message}"); dropAdb(); BasicRemote.type(text) }
+            }
+            else -> BasicRemote.type(text)
         }
     }
 
-    /** Tenta o modo completo já (a TV mostra o pedido de permissão na primeira vez). */
+    /** Tenta o modo completo (chamado quando o celular abre o Controle ou nos Ajustes). */
     fun connectNow() = worker.execute {
         lastTry = System.currentTimeMillis()
-        // Testa a conexão com um "soltar tecla" (não faz nada na TV); se caiu (ex.: a TV dormiu), reconecta já,
-        // para a primeira tecla de verdade não esperar a reconexão.
+        // Testa a conexão com um "soltar tecla" (não faz nada na TV); se caiu, reconecta já.
         val alive = hid?.let { h -> runCatching { h.write(report(1, 0)) }.isSuccess } ?: false
         if (alive) return@execute
         dropAdb()
         if (!adbPortOpen()) {
-            Log.i(TAG, "ADB da TV desligado: modo básico")
             _state.value = State(Mode.BASIC, Problem.ADB_OFF)
             return@execute
         }
         runCatching { ensureHid() }.onFailure {
-            Log.w(TAG, "conectar: ${it.message}")
+            Log.w(TAG, "ADB: ${it.message}")
             dropAdb()
-            val denied = it is java.net.SocketTimeoutException || it.message?.contains("auth", ignoreCase = true) == true
-            _state.value = State(Mode.BASIC, if (denied) Problem.DENIED else Problem.ERROR)
+            _state.value = State(Mode.BASIC, if (it is java.net.SocketTimeoutException) Problem.DENIED else Problem.ERROR)
         }
     }
 
@@ -150,8 +164,8 @@ object TvRemote {
     private fun ensureAdb(): Dadb {
         adb?.let { return it }
         _state.value = State(Mode.CONNECTING)
-        // Tempo longo de leitura: na primeira vez a conexão espera alguém aceitar o pedido na TV.
-        val d = Dadb.create("127.0.0.1", ADB_PORT, keyPair(), 5_000, 90_000)
+        // Tempo de leitura longo: na primeira vez a conexão espera alguém aceitar o pedido na TV.
+        val d = Dadb.create("127.0.0.1", ADB_PORT, keyPair(), 5_000, 30_000)
         d.shell("echo ok")   // força a autenticação agora
         adb = d
         return d
@@ -168,13 +182,13 @@ object TvRemote {
         Thread.sleep(1_500)  // o app_process do hid leva um tempo para subir e registrar o dispositivo
         hid = s
         _state.value = State(Mode.FULL)
-        Log.i(TAG, "controle virtual pronto")
+        Log.i(TAG, "controle virtual (ADB) pronto")
         return s
     }
 
     private fun dropHid() { runCatching { hid?.close() }; hid = null }
     private fun dropAdb() {
         dropHid(); runCatching { adb?.close() }; adb = null
-        if (_state.value.mode != Mode.BASIC) _state.value = State(Mode.BASIC)
+        if (_state.value.mode == Mode.CONNECTING) _state.value = State(Mode.BASIC)
     }
 }

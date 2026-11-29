@@ -29,6 +29,7 @@ import com.minhatv.launcher.Prefs
 import com.minhatv.launcher.automation.Automation
 import com.minhatv.launcher.remote.PhoneServer
 import com.minhatv.launcher.settings.KeyAction
+import com.minhatv.launcher.settings.keyName
 import com.minhatv.launcher.settings.Settings
 import com.minhatv.launcher.ui.Goodbye
 import com.minhatv.launcher.ui.TopChip
@@ -173,8 +174,8 @@ class RemoteKeyService : AccessibilityService(), LifecycleOwner, SavedStateRegis
             val left = at?.let { it - System.currentTimeMillis() }
             warning.value = if (left != null && cfg.warnBeforeMin > 0 && left <= cfg.warnBeforeMin * 60_000L && left > 0) {
                 val secs = (left / 1000).toInt()
-                val key = if (Prefs.panelKey(this) == KeyEvent.KEYCODE_PROG_BLUE) "🔵" else "botão do painel"
-                "A TV desliga em %d:%02d  ·  %s adia %d min".format(secs / 60, secs % 60, key, cfg.snoozeMin)
+                val snooze = if (cfg.panelKey != 0) "  ·  botão ${keyName(cfg.panelKey)} adia ${cfg.snoozeMin} min" else ""
+                "A TV desliga em %d:%02d".format(secs / 60, secs % 60) + snooze
             } else null
             if (warning.value != null) ensureOverlay()
             delay(1_000)
@@ -197,11 +198,10 @@ class RemoteKeyService : AccessibilityService(), LifecycleOwner, SavedStateRegis
         toastJob = animScope.launch { delay(2_500); toast.value = null }
     }
 
-    /** Executa o atalho de um botão colorido. */
+    /** Executa um atalho do controle. */
     private fun runAction(action: KeyAction) {
         when (action) {
-            KeyAction.NONE -> Unit
-            KeyAction.PANEL -> togglePanel()
+            KeyAction.PANEL -> if (warning.value != null) snoozeTv() else togglePanel()
             KeyAction.TV_TIMER -> {
                 val total = TvTimer.minutesLeft() + 15
                 TvTimer.set(total)
@@ -240,21 +240,14 @@ class RemoteKeyService : AccessibilityService(), LifecycleOwner, SavedStateRegis
         if (code == KeyEvent.KEYCODE_POWER) Log.i(TAG, "power: action=${event.action} repeat=${event.repeatCount}")
 
         captureNextKey?.let { cb ->
-            // Teclas de navegação nunca viram o botão do painel (senão o OK/direcional "quebrariam").
+            // Teclas de navegação nunca viram atalho (senão o OK/direcional "quebrariam").
             if (code in RESERVED_KEYS) return false
             if (event.action == KeyEvent.ACTION_UP) { captureNextKey = null; cb(code) }
             return true
         }
 
-        if (code == Prefs.panelKey(this)) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                if (warning.value != null) snoozeTv() else togglePanel()
-            }
-            return true
-        }
-
         val action = Settings.value.keyAction(code)
-        if (action != KeyAction.NONE) {
+        if (action != null) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) runAction(action)
             return true
         }

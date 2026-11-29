@@ -146,7 +146,7 @@
   <section class="view sel" id="v-remote">
     <div class="card remote-tip" id="remoteTip" style="display:none">
       <div id="tipText"></div>
-      <div id="tipBtn"><button class="pill press" onclick="connect(); toast('Olhe a TV')">Ativar o modo completo</button></div>
+      <div id="tipBtn"><button class="pill press" id="tipAction"></button></div>
     </div>
 
     <div class="rtop">
@@ -278,26 +278,37 @@ function seg(id, items, cur, onPick) {
   el.querySelectorAll('button').forEach(b => b.onclick = () => { buzz(); el.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); onPick(b.dataset.v); });
 }
 
+const GTV = 'Para um controle completo sem configurar nada, dá para usar também o app <b>Google TV</b> do celular.';
 const TIPS = {
-  servico: '<b>Ative o MinhaTV na TV.</b> Em Configurações → Acessibilidade, ligue <b>“MinhaTV — botões do controle”</b>. ' +
-           'Sem isso, por aqui só funcionam volume, mídia e abrir apps.',
-  conectando: '<b>Olhe a TV:</b> aceite o pedido <b>“Permitir depuração”</b> (marque <b>“Sempre permitir”</b>). É só uma vez.',
-  adb_desligado: '<b>Controle básico.</b> Setas e OK funcionam na maioria das telas, mas não em todos os apps. ' +
-           'Para o controle completo, ligue a <b>depuração (ADB)</b> nas Opções do desenvolvedor da TV ' +
-           '(passo a passo em Ajustes do MinhaTV → Controle pelo celular).',
-  sem_permissao: '<b>Controle básico.</b> A TV não autorizou o modo completo. Toque abaixo e aceite ' +
-           '<b>“Permitir depuração”</b> na TV (marque <b>“Sempre permitir”</b>).',
-  basico: '<b>Controle básico.</b> Setas e OK funcionam na maioria das telas, mas não em todos os apps.',
+  conectando: ['<b>Conectando…</b> Olhe a TV: se ela perguntar <b>“Permitir depuração?”</b>, marque <b>“Sempre permitir”</b> e OK.', null, null],
+  adb_desligado: ['<b>Setas e OK estão desligados.</b> Para liberar, ligue a <b>Depuração</b> na TV (uma vez só, cerca de 1 minuto): ' +
+           'na TV, abra <b>Ajustes do MinhaTV → Controle pelo celular</b> e siga os 3 passos. ' +
+           'Enquanto isso, funcionam Voltar, Início, volume, mídia e abrir apps. ' + GTV, 'Já liguei, testar', () => connect()],
+  sem_permissao: ['<b>A TV não autorizou.</b> Toque abaixo e, na TV, aceite <b>“Permitir depuração?”</b> marcando <b>“Sempre permitir”</b>.',
+           'Tentar de novo', () => connect()],
+  servico: ['<b>Ative o MinhaTV na TV.</b> Em Configurações → Acessibilidade, ligue <b>“MinhaTV — botões do controle”</b>. ' +
+           'Sem isso, por aqui só funcionam volume, mídia e abrir apps.', 'Tentar de novo', () => connect()],
+  erro: ['<b>Não consegui ligar as setas e o OK.</b> Por enquanto funcionam Voltar, Início, volume e mídia.', 'Tentar de novo', () => connect()],
+  basico: ['<b>Setas e OK estão desligados.</b> Funcionam Voltar, Início, volume, mídia e abrir apps.', 'Tentar de novo', () => connect()],
 };
 
 function render() {
   if (!S) return;
   seg('tvTimer', TV_STEPS, nearest(S.tvTimer, TV_STEPS), v => { api('tv', 'timer=' + v); toast(v == 0 ? 'Timer da TV cancelado' : 'A TV desliga em ' + TV_STEPS.find(s => s[0] == v)[1]); });
   const full = S.remote === 'completo';
-  const tip = full ? null : S.remote === 'conectando' ? 'conectando' : !S.service ? 'servico' : TIPS[S.problem] ? S.problem : 'basico';
+  const tip = full ? null
+    : S.remote === 'conectando' ? 'conectando'
+    : S.problem === 'adb_desligado' || S.problem === 'sem_permissao' ? S.problem
+    : !S.service ? 'servico'
+    : TIPS[S.problem] ? S.problem : 'basico';
   $('remoteTip').style.display = tip ? 'block' : 'none';
-  if (tip) { $('tipText').innerHTML = TIPS[tip]; $('tipBtn').style.display = tip === 'conectando' ? 'none' : 'block'; }
-  // No modo básico, as teclas que ele não consegue fazer ficam apagadas.
+  if (tip) {
+    const [text, label, action] = TIPS[tip];
+    $('tipText').innerHTML = text;
+    $('tipBtn').style.display = label ? 'block' : 'none';
+    if (label) { $('tipAction').textContent = label; $('tipAction').onclick = () => { buzz(); action(); toast('Olhe a TV'); }; }
+  }
+  // Fora do modo completo, as teclas que não funcionam ficam apagadas.
   const ok = S.basicKeys || [];
   document.querySelectorAll('[data-key]').forEach(b => b.classList.toggle('na', !full && !ok.includes(b.dataset.key)));
 }

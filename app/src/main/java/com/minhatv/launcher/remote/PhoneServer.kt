@@ -146,6 +146,7 @@ object PhoneServer {
         if (!path.startsWith("/api/")) { json(404, JSONObject().put("erro", "não encontrado")); return }
         val cfg = Settings.value
         if (cfg.phonePinOn && headers["x-pin"] != cfg.phonePin) { json(401, JSONObject().put("erro", "PIN")); return }
+        if (path != "/api/key") Log.i(TAG, "$path ${TvRemote.state.value}")
 
         when (path) {
             "/api/state" -> Unit

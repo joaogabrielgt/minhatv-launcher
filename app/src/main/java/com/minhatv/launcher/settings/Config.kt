@@ -6,12 +6,28 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 import java.util.Calendar
 
-/** O que um botão colorido do controle faz. */
+/**
+ * Atalhos do controle. Cada um pode usar qualquer botão do controle da pessoa (não dá para saber se ele tem
+ * botões coloridos, numéricos ou de apps); o botão escolhido fica em [Config] (0 = nenhum).
+ */
 enum class KeyAction(val label: String) {
-    NONE("Nada (o app usa o botão)"),
     PANEL("Abrir o painel"),
-    TV_TIMER("Timer da TV +15 min"),
+    TV_TIMER("Timer da TV (+15 min)"),
     TV_OFF("Desligar a TV"),
+}
+
+/** Nome legível de um botão do controle. */
+fun keyName(code: Int): String = when (code) {
+    0 -> "Nenhum"
+    android.view.KeyEvent.KEYCODE_PROG_BLUE -> "Azul"
+    android.view.KeyEvent.KEYCODE_PROG_RED -> "Vermelho"
+    android.view.KeyEvent.KEYCODE_PROG_GREEN -> "Verde"
+    android.view.KeyEvent.KEYCODE_PROG_YELLOW -> "Amarelo"
+    in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 -> "Número ${code - android.view.KeyEvent.KEYCODE_0}"
+    android.view.KeyEvent.KEYCODE_CHANNEL_UP -> "Canal +"
+    android.view.KeyEvent.KEYCODE_CHANNEL_DOWN -> "Canal −"
+    else -> android.view.KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ')
+        .lowercase().replaceFirstChar { it.uppercase() }
 }
 
 /** Dias da semana como máscara de bits (bit 0 = domingo … bit 6 = sábado). */
@@ -31,10 +47,10 @@ enum class Days(val mask: Int, val label: String) {
 data class Schedule(val enabled: Boolean, val minute: Int, val days: Days)
 
 data class Config(
-    // Botões do controle
-    val redKey: KeyAction = KeyAction.NONE,
-    val greenKey: KeyAction = KeyAction.NONE,
-    val yellowKey: KeyAction = KeyAction.NONE,
+    // Atalhos do controle (código da tecla; 0 = nenhum)
+    val panelKey: Int = 0,
+    val timerKey: Int = 0,
+    val offKey: Int = 0,
     val keyToast: Boolean = true,
     // Desligamento da TV
     val warnBeforeMin: Int = 1,          // 0 = sem aviso
@@ -61,11 +77,26 @@ data class Config(
     /** Mantém a TV "acordada por dentro" com a tela desligada, para o celular conseguir ligá-la. */
     val phoneWake: Boolean = true,
 ) {
-    fun keyAction(keyCode: Int): KeyAction = when (keyCode) {
-        android.view.KeyEvent.KEYCODE_PROG_RED -> redKey
-        android.view.KeyEvent.KEYCODE_PROG_GREEN -> greenKey
-        android.view.KeyEvent.KEYCODE_PROG_YELLOW -> yellowKey
-        else -> KeyAction.NONE
+    /** Qual atalho usa este botão (nulo = nenhum: o botão segue para o app). */
+    fun keyAction(keyCode: Int): KeyAction? = when {
+        keyCode == 0 -> null
+        keyCode == panelKey -> KeyAction.PANEL
+        keyCode == timerKey -> KeyAction.TV_TIMER
+        keyCode == offKey -> KeyAction.TV_OFF
+        else -> null
+    }
+
+    fun keyFor(a: KeyAction): Int = when (a) { KeyAction.PANEL -> panelKey; KeyAction.TV_TIMER -> timerKey; KeyAction.TV_OFF -> offKey }
+
+    /** Põe o botão [code] no atalho [a] (tirando-o de outro atalho que o usasse). [code] = 0 remove. */
+    fun withKey(a: KeyAction, code: Int): Config {
+        fun keep(k: Int) = if (code != 0 && k == code) 0 else k
+        val base = copy(panelKey = keep(panelKey), timerKey = keep(timerKey), offKey = keep(offKey))
+        return when (a) {
+            KeyAction.PANEL -> base.copy(panelKey = code)
+            KeyAction.TV_TIMER -> base.copy(timerKey = code)
+            KeyAction.TV_OFF -> base.copy(offKey = code)
+        }
     }
 
     fun isNight(now: Calendar = Calendar.getInstance()): Boolean {
@@ -118,7 +149,7 @@ object Settings {
         Schedule(optBoolean("on", d.enabled), optInt("min", d.minute), Days.of(optInt("days", d.days.mask)))
 
     private fun toJson(c: Config): String = JSONObject().apply {
-        put("red", c.redKey.name); put("green", c.greenKey.name); put("yellow", c.yellowKey.name)
+        put("panelKey", c.panelKey); put("timerKey", c.timerKey); put("offKey", c.offKey)
         put("keyToast", c.keyToast)
         put("warn", c.warnBeforeMin); put("snooze", c.snoozeMin)
         put("alarm", c.alarm.json()); put("alarmApp", c.alarmApp ?: "")
@@ -133,9 +164,8 @@ object Settings {
     private fun fromJson(s: String): Config {
         val o = JSONObject(s)
         val d = Config()
-        fun key(n: String, def: KeyAction) = runCatching { KeyAction.valueOf(o.getString(n)) }.getOrDefault(def)
         return Config(
-            redKey = key("red", d.redKey), greenKey = key("green", d.greenKey), yellowKey = key("yellow", d.yellowKey),
+            panelKey = o.optInt("panelKey", d.panelKey), timerKey = o.optInt("timerKey", d.timerKey), offKey = o.optInt("offKey", d.offKey),
             keyToast = o.optBoolean("keyToast", d.keyToast),
             warnBeforeMin = o.optInt("warn", d.warnBeforeMin), snoozeMin = o.optInt("snooze", d.snoozeMin),
             alarm = o.optJSONObject("alarm")?.schedule(d.alarm) ?: d.alarm,

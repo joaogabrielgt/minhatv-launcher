@@ -82,6 +82,8 @@ private data class Toggle(val label: String, val on: Boolean, val hint: String? 
 private data class Action(val label: String, val value: String = "", val hint: String? = null, val run: () -> Unit) : Item
 private data class Info(val label: String, val value: String) : Item
 private data class Qr(val text: String, val caption: String) : Item
+/** Atalho do controle: OK escolhe o botão, ◀ remove. */
+private data class KeyRow(val label: String, val value: String, val hint: String, val capture: () -> Unit, val clear: () -> Unit) : Item
 
 private data class Section(val title: String, val icon: ImageVector)
 
@@ -109,8 +111,7 @@ private fun minLabel(m: Int) = when {
 @Composable
 fun SettingsScreen(
     apps: List<AppEntry>,
-    panelKeyName: String,
-    onCapturePanelKey: () -> Unit,
+    onCaptureKey: (KeyAction) -> Unit,
     onAndroidSettings: () -> Unit,
     onNetwork: () -> Unit,
     onBack: () -> Unit,
@@ -134,6 +135,8 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(Unit) { runCatching { sectionFocus[0].requestFocus() } }
+    // Ao abrir "Controle pelo celular", descobre o modo atual do controle remoto.
+    LaunchedEffect(section) { if (SECTIONS[section].title == "Controle pelo celular") TvRemote.connectNow() }
     // Ao fechar o diálogo da cidade a linha focada some: foca a primeira da lista.
     var opened by remember { mutableStateOf(false) }
     LaunchedEffect(cityDialog) {
@@ -155,7 +158,7 @@ fun SettingsScreen(
 
     val items: List<Item> = remember(cfg, section, apps, remote) {
         when (section) {
-            0 -> remoteItems(cfg, panelKeyName, onCapturePanelKey)
+            0 -> remoteItems(cfg, onCaptureKey)
             1 -> tvItems(context, cfg, apps)
             2 -> homeItems(cfg) { cityDialog = true }
             3 -> saverItems(context, cfg)
@@ -224,7 +227,7 @@ fun SettingsScreen(
 // ---------- Linhas ----------
 
 private fun labelOf(i: Item) = when (i) {
-    is Header -> i.text; is Choice -> i.label; is Toggle -> i.label; is Action -> i.label; is Info -> i.label; is Qr -> "qr"
+    is Header -> i.text; is Choice -> i.label; is Toggle -> i.label; is Action -> i.label; is Info -> i.label; is Qr -> "qr"; is KeyRow -> i.label
 }
 
 /** Gera o QR code como imagem (módulos pretos sobre branco, com margem). */
@@ -284,6 +287,9 @@ private fun ItemRow(item: Item, modifier: Modifier) {
             }) { item.set(!item.on) }
         is Action -> RowTile(item.label, item.value, item.hint, chevron = true, modifier = modifier) { item.run() }
         is Info -> RowTile(item.label, item.value, null, modifier = modifier) { }
+        is KeyRow -> RowTile(item.label, item.value, item.hint, chevron = true, modifier = modifier.onPreviewKeyEvent { ev ->
+            if (ev.key == Key.DirectionLeft) { if (ev.type == KeyEventType.KeyDown) item.clear(); true } else false
+        }) { item.capture() }
         is Qr -> QrRow(item, modifier)
     }
 }
@@ -320,17 +326,19 @@ private fun RowTile(
 
 // ---------- Seções ----------
 
-private fun remoteItems(c: Config, panelKeyName: String, capture: () -> Unit): List<Item> {
-    val actions = KeyAction.entries
-    return listOf(
-        Header("Botões coloridos (se o seu controle tiver)"),
-        Choice("🔴  Botão vermelho", c.redKey.label) { d -> Settings.update { it.copy(redKey = actions.step(it.redKey, d)) } },
-        Choice("🟢  Botão verde", c.greenKey.label) { d -> Settings.update { it.copy(greenKey = actions.step(it.greenKey, d)) } },
-        Choice("🟡  Botão amarelo", c.yellowKey.label) { d -> Settings.update { it.copy(yellowKey = actions.step(it.yellowKey, d)) } },
-        Toggle("Mostrar aviso ao usar um atalho", c.keyToast, "Ex.: \"TV desliga em 30 min\" no canto da tela") { v -> Settings.update { it.copy(keyToast = v) } },
-        Header("Painel (timer e desligar a TV)"),
-        Action("Botão que abre o painel", panelKeyName, "Aperte OK e depois o botão desejado", capture),
-    )
+private fun remoteItems(c: Config, capture: (KeyAction) -> Unit): List<Item> = buildList {
+    add(Header("Atalhos (funcionam em qualquer app)"))
+    KeyAction.entries.forEach { a ->
+        val code = c.keyFor(a)
+        add(KeyRow(
+            a.label, keyName(code),
+            if (code == 0) "OK e depois o botão do controle que você quer usar" else "OK troca o botão  ·  ◀ remove",
+            capture = { capture(a) }, clear = { Settings.update { it.withKey(a, 0) } },
+        ))
+    }
+    add(Toggle("Mostrar aviso ao usar um atalho", c.keyToast, "Ex.: \"TV desliga em 30 min\" no canto da tela") { v -> Settings.update { it.copy(keyToast = v) } })
+    add(Header("Sem botão sobrando no controle?"))
+    add(Info("O painel também abre pelo ⏱ da tela inicial", "e pelo celular"))
 }
 
 private fun tvItems(ctx: Context, c: Config, apps: List<AppEntry>): List<Item> {
@@ -394,22 +402,27 @@ private fun phoneItems(ctx: Context, c: Config, remote: TvRemote.State): List<It
             if (c.phonePinOn) "Mesmo Wi-Fi da TV. O PIN já vai junto — não precisa digitar." else "Mesmo Wi-Fi da TV.",
         ))
         add(Info("Endereço", addr ?: "sem rede"))
-        add(Header("Setas e OK pelo celular"))
-        add(Info("Modo", remote.mode.label + when (remote.problem) {
-            TvRemote.Problem.ADB_OFF -> " · depuração desligada"
-            TvRemote.Problem.DENIED -> " · pedido não aceito"
-            TvRemote.Problem.ERROR -> " · falhou"
-            TvRemote.Problem.NONE -> ""
+        add(Header("Controle remoto pelo celular"))
+        add(Info("Modo", when {
+            remote.problem == TvRemote.Problem.ADB_OFF -> "Limitado · Depuração desligada"
+            remote.problem == TvRemote.Problem.DENIED -> "Limitado · Depuração não autorizada"
+            remote.problem == TvRemote.Problem.ERROR -> "Limitado · não consegui conectar"
+            else -> remote.mode.label
         }))
         if (remote.mode != TvRemote.Mode.FULL) {
-            add(Action("Ativar o modo completo", "", "Na 1ª vez a TV pergunta: marque \"Sempre permitir\" e aceite") { TvRemote.connectNow() })
-            add(Action("Abrir Opções do desenvolvedor", "", "Ligue a depuração USB ou por rede. Não aparece? Sobre → 7 cliques em Build") {
-                val intents = listOf(
-                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-                    android.content.Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS),
-                ).map { it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
-                for (i in intents) if (runCatching { ctx.startActivity(i) }.isSuccess) break
+            // Passo a passo para liberar setas e OK pelo celular (uma vez só).
+            fun open(vararg actions: String) {
+                for (a in actions) if (runCatching { ctx.startActivity(android.content.Intent(a).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) break
+            }
+            add(Header("Liberar setas e OK pelo celular (uma vez só)"))
+            add(Action("1. Abrir \"Sobre\"", "", "Desça até \"Build\" (ou \"Versão\") e aperte OK 7 vezes") {
+                open(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS, android.provider.Settings.ACTION_SETTINGS)
             })
+            add(Action("2. Abrir \"Opções do desenvolvedor\"", "", "Ligue \"Depuração USB\" e, se existir, \"Depuração por rede\"") {
+                open(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, android.provider.Settings.ACTION_SETTINGS)
+            })
+            add(Action("3. Testar", "", "A TV pergunta \"Permitir depuração?\": marque \"Sempre permitir\" e OK") { TvRemote.connectNow() })
+            add(Info("Sem isso, o celular controla", "voltar, início, volume e mídia"))
         }
         add(Header("Opções"))
         add(Toggle("Ligar a TV pelo celular", c.phoneWake, "Mantém a TV na rede com a tela desligada (gasta um pouco mais de energia)") { v ->

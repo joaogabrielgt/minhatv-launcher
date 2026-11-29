@@ -62,9 +62,4 @@ object Prefs {
 
     fun setFavorites(c: Context, pkgs: List<String>) =
         sp(c).edit().putString("favorites", pkgs.joinToString(",")).apply()
-
-    /** Botão que abre o painel (padrão: azul). */
-    fun panelKey(c: Context): Int = sp(c).getInt("panelKey", android.view.KeyEvent.KEYCODE_PROG_BLUE)
-
-    fun setPanelKey(c: Context, code: Int) = sp(c).edit().putInt("panelKey", code).apply()
 }

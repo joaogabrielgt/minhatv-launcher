@@ -6,21 +6,18 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
-import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import com.minhatv.launcher.panel.RemoteKeyService
 import com.minhatv.launcher.remote.TvRemote.Key
 import java.util.concurrent.Executors
 
 /**
- * Controle "básico" pelo celular, para TVs sem ADB. Usa só o que qualquer app pode fazer:
+ * Controle "básico" pelo celular, para quando a TV não tem o serviço de controle remoto nem ADB.
+ * Só o que qualquer app consegue fazer:
  * - Voltar e Início: ações globais do serviço de acessibilidade;
  * - volume e mídia: AudioManager (vale para o app que estiver tocando);
- * - setas e OK: movem o foco pela árvore de acessibilidade. Funciona na maioria das telas de apps de TV,
- *   mas não em todas (jogos e alguns players desenham a tela sozinhos e não expõem o foco);
- * - texto: preenche o campo de texto focado.
- * Setas, OK, Voltar, Início e texto precisam do serviço "MinhaTV — botões do controle" ligado.
+ * - texto: preenche o campo de texto focado (quando o app usa um campo de texto comum do Android).
+ * Setas e OK não dá: o Android não deixa um app comum apertar teclas em outros apps.
  */
 object BasicRemote {
     private const val TAG = "BasicRemote"
@@ -29,22 +26,16 @@ object BasicRemote {
 
     fun init(c: Context) { app = c.applicationContext }
 
-    /** Teclas que este modo consegue fazer (o celular esconde as outras). */
-    val SUPPORTED = setOf(
-        Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT, Key.OK, Key.BACK, Key.HOME,
-        Key.PLAY_PAUSE, Key.NEXT, Key.PREV, Key.REWIND, Key.FORWARD, Key.VOL_UP, Key.VOL_DOWN, Key.MUTE,
-    )
+    private val MEDIA = setOf(Key.PLAY_PAUSE, Key.NEXT, Key.PREV, Key.REWIND, Key.FORWARD, Key.VOL_UP, Key.VOL_DOWN, Key.MUTE)
 
-    /** Sem o serviço de acessibilidade, só volume e mídia. */
-    fun supported(): Set<Key> =
-        if (RemoteKeyService.instance != null) SUPPORTED
-        else setOf(Key.PLAY_PAUSE, Key.NEXT, Key.PREV, Key.REWIND, Key.FORWARD, Key.VOL_UP, Key.VOL_DOWN, Key.MUTE)
+    /** Teclas que este modo consegue fazer agora (o celular apaga as outras). */
+    fun supported(): Set<Key> = if (RemoteKeyService.instance != null) MEDIA + setOf(Key.BACK, Key.HOME) else MEDIA
 
     fun press(key: Key, long: Boolean) = worker.execute {
-        runCatching { doPress(key, long) }.onFailure { Log.w(TAG, "tecla $key: ${it.message}") }
+        runCatching { doPress(key) }.onFailure { Log.w(TAG, "tecla $key: ${it.message}") }
     }
 
-    private fun doPress(key: Key, long: Boolean) {
+    private fun doPress(key: Key) {
         val svc = RemoteKeyService.instance
         when (key) {
             Key.BACK -> svc?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -57,11 +48,6 @@ object BasicRemote {
             Key.PREV -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
             Key.REWIND -> media(KeyEvent.KEYCODE_MEDIA_REWIND)
             Key.FORWARD -> media(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
-            Key.UP -> svc?.let { move(it, View.FOCUS_UP) }
-            Key.DOWN -> svc?.let { move(it, View.FOCUS_DOWN) }
-            Key.LEFT -> svc?.let { move(it, View.FOCUS_LEFT) }
-            Key.RIGHT -> svc?.let { move(it, View.FOCUS_RIGHT) }
-            Key.OK -> svc?.let { click(it, long) }
             else -> Log.i(TAG, "tecla $key não existe no modo básico")
         }
     }
@@ -77,42 +63,6 @@ object BasicRemote {
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
     }
 
-    /** Move o foco na direção pedida; se a lista ainda não mostrou o próximo item, rola e tenta de novo. */
-    private fun move(svc: AccessibilityService, dir: Int) {
-        val root = svc.rootInActiveWindow ?: return
-        val cur = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (cur == null) { firstFocusable(root)?.performAction(AccessibilityNodeInfo.ACTION_FOCUS); return }
-        var next = cur.focusSearch(dir)?.takeIf { it != cur }
-        if (next == null) {
-            var p = cur.parent
-            while (p != null && !p.isScrollable) p = p.parent
-            if (p != null && p.performAction(scrollAction(dir).id)) {
-                Thread.sleep(150)
-                next = svc.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.focusSearch(dir)
-            }
-        }
-        next?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-    }
-
-    private fun scrollAction(dir: Int) = when (dir) {
-        View.FOCUS_UP -> AccessibilityAction.ACTION_SCROLL_UP
-        View.FOCUS_DOWN -> AccessibilityAction.ACTION_SCROLL_DOWN
-        View.FOCUS_LEFT -> AccessibilityAction.ACTION_SCROLL_LEFT
-        else -> AccessibilityAction.ACTION_SCROLL_RIGHT
-    }
-
-    /** OK = clica no item focado (ou no pai clicável mais próximo). Segurar = clique longo. */
-    private fun click(svc: AccessibilityService, long: Boolean) {
-        val root = svc.rootInActiveWindow ?: return
-        val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
-        var n = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        repeat(3) {
-            val node = n ?: return
-            if (node.performAction(action)) return
-            n = node.parent
-        }
-    }
-
     /** Escreve o texto no campo focado (ou no primeiro campo de texto da tela). */
     fun type(text: String) = worker.execute {
         runCatching {
@@ -125,9 +75,6 @@ object BasicRemote {
             field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
         }.onFailure { Log.w(TAG, "texto: ${it.message}") }
     }
-
-    private fun firstFocusable(root: AccessibilityNodeInfo) =
-        find(root) { it.isFocusable && it.isVisibleToUser && it.isEnabled }
 
     /** Busca em largura (limitada, para não travar em telas enormes). */
     private fun find(root: AccessibilityNodeInfo, test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {

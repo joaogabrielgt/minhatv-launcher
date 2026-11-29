@@ -25,6 +25,7 @@ import com.minhatv.launcher.panel.RemoteKeyService
 import com.minhatv.launcher.panel.TvPanel
 import com.minhatv.launcher.panel.TvPanelController
 import com.minhatv.launcher.panel.TvTimer
+import com.minhatv.launcher.settings.KeyAction
 import com.minhatv.launcher.settings.Settings
 import com.minhatv.launcher.settings.SettingsScreen
 import com.minhatv.launcher.ui.HomeScreen
@@ -47,7 +48,7 @@ class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf(Screen.HOME)
     private var menuFor by mutableStateOf<AppEntry?>(null)
     private var movingApp by mutableStateOf<AppEntry?>(null)
-    private var panelKey by mutableIntStateOf(KeyEvent.KEYCODE_PROG_BLUE)
+    private var captureLabel by mutableStateOf("")
     private var network by mutableStateOf(NetworkKind.NONE)
     private var introKey by mutableIntStateOf(1)   // 1 = toca a saudação ao abrir pela primeira vez
     private var returnKey by mutableIntStateOf(0)
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
                             onOpen = { launchApp(it) },
                             tvOffAt = tvOffAt,
                             onPanel = { openPanel() },
-                            onPanelKey = { startKeyCapture() },
+                            onPanelKey = { startKeyCapture(KeyAction.PANEL) },
                             network = network,
                             onNetwork = { openNetworkSettings() },
                             onSettings = { screen = Screen.SETTINGS },
@@ -103,11 +104,10 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                         )
-                        Screen.CAPTURE_KEY -> CaptureKeyScreen()
+                        Screen.CAPTURE_KEY -> CaptureKeyScreen(captureLabel)
                         Screen.SETTINGS -> SettingsScreen(
                             apps = apps,
-                            panelKeyName = keyName(panelKey),
-                            onCapturePanelKey = { startKeyCapture() },
+                            onCaptureKey = { startKeyCapture(it) },
                             onAndroidSettings = { openSystemSettings() },
                             onNetwork = { openNetworkSettings() },
                             onBack = { screen = Screen.HOME },
@@ -154,7 +154,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        panelKey = Prefs.panelKey(this)
         apps = Apps.loadAll(this)
         favorites = Apps.favorites(this, apps)
         network = currentNetwork()
@@ -198,21 +197,15 @@ class MainActivity : ComponentActivity() {
         openSystemSettings()
     }
 
-    private fun keyName(code: Int): String = when (code) {
-        KeyEvent.KEYCODE_PROG_BLUE -> "Azul"
-        KeyEvent.KEYCODE_PROG_RED -> "Vermelho"
-        KeyEvent.KEYCODE_PROG_GREEN -> "Verde"
-        KeyEvent.KEYCODE_PROG_YELLOW -> "Amarelo"
-        else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
-    }
-
-    private fun startKeyCapture() {
+    /** Tela "aperte o botão": o próximo botão apertado vira o atalho [action]. */
+    private fun startKeyCapture(action: KeyAction) {
+        captureLabel = action.label
         captureReturn = if (screen == Screen.SETTINGS) Screen.SETTINGS else Screen.HOME
         screen = Screen.CAPTURE_KEY
         val done: (Int) -> Unit = { code ->
             runOnUiThread {
                 if (code != KeyEvent.KEYCODE_BACK && code != KeyEvent.KEYCODE_HOME) {
-                    Prefs.setPanelKey(this, code); panelKey = code
+                    Settings.update { it.withKey(action, code) }
                 }
                 screen = captureReturn
             }
@@ -242,7 +235,7 @@ class MainActivity : ComponentActivity() {
         if (screen == Screen.CAPTURE_KEY && event.keyCode in RemoteKeyService.RESERVED_KEYS) return true
         // Sem serviço: o próprio launcher abre o painel com o botão configurado.
         if (RemoteKeyService.instance == null) {
-            if (event.keyCode == panelKey) {
+            if (Settings.value.keyAction(event.keyCode) == KeyAction.PANEL) {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     if (localPanel) localPanel = false else openPanel()
                 }
@@ -297,11 +290,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
-private fun CaptureKeyScreen() {
+private fun CaptureKeyScreen(label: String) {
     Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Aperte o botão que vai abrir o painel", fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = Palette.TextPrimary)
-            Text("Use um botão colorido ou numérico  •  Voltar cancela", fontSize = 18.sp, color = Palette.TextSecondary)
+            Text("Aperte o botão do controle para \"$label\"", fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = Palette.TextPrimary)
+            Text("Qualquer botão, menos setas, OK, Início e volume  •  Voltar cancela", fontSize = 18.sp, color = Palette.TextSecondary)
         }
     }
 }
