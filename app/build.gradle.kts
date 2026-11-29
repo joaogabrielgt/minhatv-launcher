@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,7 +15,20 @@ android {
         minSdk = 29          // Android 10 ou mais novo
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1"
+        versionName = "1.0"
+    }
+
+    // Chave oficial de publicação: fica FORA do repositório (keystore.properties na raiz do projeto ou em
+    // ~/.minhatv/). Sem ela, o APK sai assinado com a chave de debug de quem compila.
+    val keystoreProps = listOf(rootProject.file("keystore.properties"), File(System.getProperty("user.home"), ".minhatv/keystore.properties"))
+        .firstOrNull { it.exists() }?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
+    signingConfigs {
+        if (keystoreProps != null) create("oficial") {
+            storeFile = file(keystoreProps.getProperty("storeFile"))
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
@@ -21,8 +36,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Assina com a chave de debug de quem compila (para publicar, use uma chave própria).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("oficial") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

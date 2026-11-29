@@ -3,9 +3,9 @@
 Tela inicial (launcher) para **Android TV e Google TV**, limpa e moderna, no estilo Apple TV, com controle pelo celular.
 Tudo em português, tudo configurável, sem conta e sem propaganda.
 
-**➜ [Como instalar (passo a passo)](docs/INSTALAR.md)**
-
-> A primeira versão para download (APK pronto) está sendo preparada. Até lá, dá para [compilar](#compilar).
+**➜ [Baixar o MinhaTV (APK)](https://github.com/joaogabrielgt/minhatv-launcher/releases/latest/download/MinhaTV.apk)**
+&nbsp;·&nbsp; **[Como instalar (passo a passo)](docs/INSTALAR.md)**
+&nbsp;·&nbsp; [Todas as versões](https://github.com/joaogabrielgt/minhatv-launcher/releases)
 
 ![Tela inicial do MinhaTV](docs/img/tela-inicial.jpg)
 
@@ -80,7 +80,10 @@ Requer JDK 17 e o Android SDK.
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-O APK sai assinado com a chave de debug de quem compilou.
+O APK sai assinado com a chave de debug de quem compilou. As versões publicadas nas
+[Releases](https://github.com/joaogabrielgt/minhatv-launcher/releases) são assinadas com a chave oficial do projeto
+(certificado `CN=MinhaTV`, SHA-256 `11:C4:07:D2:91:8F:E9:0A:32:9C:9B:4F:F0:34:8B:C1:6D:AF:CB:43:37:F9:86:4E:13:1B:37:8E:C0:F9:20:B4`).
+Um APK compilado por você não atualiza por cima do oficial (e vice-versa): é preciso desinstalar antes.
 
 ## Licença
 
